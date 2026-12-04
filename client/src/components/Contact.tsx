@@ -3,7 +3,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
 
 export function Contact() {
   const { toast } = useToast();
@@ -67,7 +66,7 @@ export function Contact() {
     return valid;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (!validateForm()) return;
@@ -75,30 +74,32 @@ export function Contact() {
     setIsSubmitting(true);
     
     try {
-      const response = await apiRequest({
-        method: 'POST',
-        url: '/api/contact',
-        body: formData,
+      const submission = new FormData(e.currentTarget);
+      const response = await fetch("/", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          ...formData,
+          "form-name": String(submission.get("form-name") ?? ""),
+          "bot-field": String(submission.get("bot-field") ?? ""),
+        }),
       });
-      
-      const data = await response.json();
-      
-      if (data.success) {
-        setFormSuccess(true);
-        setFormData({ name: "", email: "", subject: "", message: "" });
-        toast({
-          title: "Message sent!",
-          description: "Thank you for contacting me. I'll get back to you soon.",
-          variant: "default",
-        });
-        
-        // Hide success message after 5 seconds
-        setTimeout(() => {
-          setFormSuccess(false);
-        }, 5000);
-      } else {
-        throw new Error(data.message || 'Failed to send message');
+
+      if (!response.ok) {
+        throw new Error("Please try again later.");
       }
+
+      setFormSuccess(true);
+      setFormData({ name: "", email: "", subject: "", message: "" });
+      toast({
+        title: "Message sent!",
+        description: "Thank you for contacting me. I'll get back to you soon.",
+        variant: "default",
+      });
+
+      setTimeout(() => {
+        setFormSuccess(false);
+      }, 5000);
     } catch (error) {
       console.error('Contact form error:', error);
       toast({
@@ -266,7 +267,14 @@ export function Contact() {
           </div>
 
           <div data-aos="fade-left">
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form name="contact" method="post" onSubmit={handleSubmit} className="space-y-6">
+              <input type="hidden" name="form-name" value="contact" />
+              <div hidden>
+                <label>
+                  Leave this field empty
+                  <input name="bot-field" />
+                </label>
+              </div>
               <div>
                 <label
                   htmlFor="name"
